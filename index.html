@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Outils — zesk</title>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --border: #d9dce1;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 40px 16px 60px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .subtitle { color: var(--muted); margin: 0 0 28px; }
+  .tools { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .tool {
+    display: block;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 18px;
+    text-decoration: none;
+    color: inherit;
+  }
+  .tool:hover { border-color: var(--accent); }
+  .tool .name { font-size: 1.1rem; font-weight: 600; }
+  .tool .desc { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+  .tool .arrow { float: right; color: var(--accent); }
+  footer { margin-top: 40px; color: var(--muted); font-size: .82rem; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Outils</h1>
+  <p class="subtitle">Petits outils web statiques.</p>
+
+  <ul class="tools">
+    <li>
+      <a class="tool" href="annual_buget/index.html">
+        <span class="arrow">→</span>
+        <div class="name">Épargne — paiements annuels</div>
+        <div class="desc">Calibre un compte d'épargne pour lisser les paiements annuels sur 12 mois.</div>
+      </a>
+    </li>
+    <li>
+      <a class="tool" href="listedecourses/index.html">
+        <span class="arrow">→</span>
+        <div class="name">Liste de courses</div>
+        <div class="desc">Liste de courses / rentrée scolaire.</div>
+      </a>
+    </li>
+  </ul>
+
+  <footer>
+    Hébergé sur <a href="https://github.com/zesk06/serve">github.com/zesk06/serve</a>.
+  </footer>
+</div>
+</body>
+</html>

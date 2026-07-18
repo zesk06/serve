@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Épargne — Paiements annuels</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --border: #d9dce1;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --accent-soft: #eef3ff;
+    --neg: #dc2626;
+    --pos: #059669;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 28px 0 12px; }
+  .subtitle { color: var(--muted); margin: 0 0 20px; font-size: .9rem; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  /* Paramètres */
+  .params { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: .8rem; color: var(--muted); }
+  input, select {
+    font: inherit;
+    padding: 7px 9px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+
+  /* Récap */
+  .recap { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+  .stat {
+    flex: 1 1 150px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #fff;
+  }
+  .stat.highlight { background: var(--accent-soft); border-color: var(--accent); }
+  .stat .k { font-size: .78rem; color: var(--muted); }
+  .stat .v { font-size: 1.3rem; font-weight: 600; }
+  .stat.highlight .v { color: var(--accent); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: .9rem; }
+  th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .03em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:last-child td { border-bottom: none; }
+  .neg { color: var(--neg); font-weight: 600; }
+  .pos { color: var(--text); }
+  .empty { color: var(--muted); font-style: italic; padding: 16px 10px; }
+
+  /* Boutons */
+  button {
+    font: inherit;
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    border-radius: 6px;
+    padding: 7px 12px;
+  }
+  button:hover { background: #f0f1f3; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.primary:hover { background: #1d4fd0; }
+  button.icon { padding: 4px 9px; line-height: 1; }
+  button.del { color: var(--neg); border: none; background: none; padding: 4px 6px; }
+  button.del:hover { background: #fdecec; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .row-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+  /* Ligne de saisie */
+  .add-row td { background: var(--accent-soft); }
+  .add-row input, .add-row select { width: 100%; }
+  .add-controls { display: flex; gap: 6px; }
+
+  .hint { font-size: .8rem; color: var(--muted); margin: 6px 0 0; }
+  textarea {
+    width: 100%; min-height: 70px; font: inherit; padding: 8px;
+    border: 1px solid var(--border); border-radius: 6px; resize: vertical;
+  }
+  .io-box { display: none; margin-top: 12px; }
+  .io-box.open { display: block; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: var(--text); color: #fff; padding: 10px 16px; border-radius: 6px;
+    font-size: .88rem; opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+  canvas { width: 100% !important; }
+
+  @media (max-width: 620px) {
+    th.hide-sm, td.hide-sm { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Épargne — Paiements annuels</h1>
+  <p class="subtitle">Calibre ton compte d'épargne pour lisser les paiements annuels sur 12 mois.</p>
+
+  <!-- Paramètres -->
+  <div class="card">
+    <div class="params">
+      <div class="field">
+        <label for="moisDepart">Mois de départ</label>
+        <select id="moisDepart"></select>
+      </div>
+      <div class="field">
+        <label for="soldeInitial">Solde initial (€)</label>
+        <input id="soldeInitial" type="number" step="10" value="0">
+      </div>
+    </div>
+    <div class="recap" id="recap"></div>
+  </div>
+
+  <!-- Paiements -->
+  <div class="card">
+    <div class="row-head">
+      <h2 style="margin:0">Paiements annuels prévus</h2>
+      <button class="primary icon" id="btnAdd" title="Ajouter un paiement">+ Ajouter</button>
+    </div>
+    <table id="tablePaiements">
+      <thead>
+        <tr>
+          <th>Intitulé</th>
+          <th class="num">Montant</th>
+          <th>Mois</th>
+          <th class="hide-sm">Jour</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="bodyPaiements"></tbody>
+    </table>
+  </div>
+
+  <!-- Import / Export -->
+  <div class="card">
+    <div class="actions">
+      <button id="btnLink">🔗 Copier le lien</button>
+      <button id="btnCode">📋 Copier le code</button>
+      <button id="btnImport">📥 Importer</button>
+      <button id="btnReset">♻️ Réinitialiser</button>
+    </div>
+    <div class="io-box" id="importBox">
+      <p class="hint">Colle ici un code de budget (reçu par WhatsApp) puis valide.</p>
+      <textarea id="importText" placeholder="Colle le code ici…"></textarea>
+      <div class="actions">
+        <button class="primary" id="btnImportValidate">Charger ce budget</button>
+        <button id="btnImportCancel">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Graphique -->
+  <div class="card">
+    <h2 style="margin-top:0">Prévisionnel du solde</h2>
+    <canvas id="chart" height="120"></canvas>
+  </div>
+
+  <!-- Échéancier -->
+  <div class="card">
+    <h2 style="margin-top:0">Échéancier prévisionnel (12 mois)</h2>
+    <table id="tableEcheancier">
+      <thead>
+        <tr>
+          <th>Mois</th>
+          <th class="num">Dépôt</th>
+          <th class="num">Paiements</th>
+          <th class="hide-sm">Détail</th>
+          <th class="num">Solde fin</th>
+        </tr>
+      </thead>
+      <tbody id="bodyEcheancier"></tbody>
+    </table>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+const MOIS = ["Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre"];
+const MOIS_COURT = ["Jan","Fév","Mar","Avr","Mai","Juin","Juil","Août","Sep","Oct","Nov","Déc"];
+const STORAGE_KEY = "epargne-budget";
+
+// ---------- État ----------
+let state = {
+  moisDepart: 1,       // 1 = Janvier
+  soldeInitial: 0,
+  paiements: []        // { id, intitule, montant, mois, jour(null=fin de mois) }
+};
+let editingId = null;  // id de la ligne en cours d'édition (ou 'new')
+let chart = null;
+
+const $ = (id) => document.getElementById(id);
+
+function uid() {
+  return "p" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+}
+
+function fmt(n) {
+  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(Math.round(n));
+}
+
+function lastDayOfMonth(mois) {
+  return [31,28,31,30,31,30,31,31,30,31,30,31][mois - 1];
+}
+
+// ---------- Persistance ----------
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) applyState(JSON.parse(raw));
+  } catch (e) {}
+}
+
+function applyState(obj) {
+  if (!obj || typeof obj !== "object") return;
+  state.moisDepart = Math.min(12, Math.max(1, parseInt(obj.moisDepart, 10) || 1));
+  state.soldeInitial = Number(obj.soldeInitial) || 0;
+  state.paiements = Array.isArray(obj.paiements) ? obj.paiements.map(p => ({
+    id: p.id || uid(),
+    intitule: String(p.intitule || "").slice(0, 80),
+    montant: Number(p.montant) || 0,
+    mois: Math.min(12, Math.max(1, parseInt(p.mois, 10) || 1)),
+    jour: (p.jour == null || p.jour === "") ? null : Math.min(31, Math.max(1, parseInt(p.jour, 10)))
+  })) : [];
+}
+
+// ---------- Import / Export ----------
+function encodeState() {
+  const json = JSON.stringify(state);
+  return btoa(unescape(encodeURIComponent(json)))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeState(code) {
+  let s = code.trim().replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  const json = decodeURIComponent(escape(atob(s)));
+  return JSON.parse(json);
+}
+
+function loadFromURL() {
+  const params = new URLSearchParams(location.search);
+  const data = params.get("data");
+  if (!data) return false;
+  try {
+    const obj = decodeState(data);
+    const hasLocal = localStorage.getItem(STORAGE_KEY);
+    if (!hasLocal || confirm("Un budget est présent dans le lien. Remplacer le budget enregistré dans ce navigateur ?")) {
+      applyState(obj);
+      saveState();
+    }
+    // Nettoie l'URL pour éviter de ré-importer au refresh
+    history.replaceState(null, "", location.pathname);
+    return true;
+  } catch (e) {
+    toast("Lien invalide");
+    return false;
+  }
+}
+
+// ---------- Calcul de l'échéancier ----------
+// Retourne les 12 mois (index de calendrier) à partir du mois de départ.
+function cycleMonths() {
+  const arr = [];
+  for (let i = 0; i < 12; i++) arr.push(((state.moisDepart - 1 + i) % 12) + 1);
+  return arr;
+}
+
+// Somme des paiements par mois calendaire (1..12)
+function paiementsParMois() {
+  const map = {};
+  for (let m = 1; m <= 12; m++) map[m] = { total: 0, items: [] };
+  for (const p of state.paiements) {
+    map[p.mois].total += p.montant;
+    map[p.mois].items.push(p);
+  }
+  return map;
+}
+
+function compute() {
+  const parMois = paiementsParMois();
+  const total = state.paiements.reduce((s, p) => s + p.montant, 0);
+  const versementLisse = total / 12;
+  const months = cycleMonths();
+
+  // Cumul des paiements le long du cycle
+  let cumul = 0;
+  let versementCalibre = versementLisse;
+  months.forEach((m, i) => {
+    cumul += parMois[m].total;
+    // Contrainte : soldeInitial + V*(i+1) - cumul >= 0
+    const need = (cumul - state.soldeInitial) / (i + 1);
+    if (need > versementCalibre) versementCalibre = need;
+  });
+  versementCalibre = Math.ceil(versementCalibre); // arrondi à l'euro supérieur, pratique
+
+  // Construction de l'échéancier avec le versement calibré
+  let solde = state.soldeInitial;
+  const lignes = months.map((m, i) => {
+    const depot = versementCalibre;
+    const paie = parMois[m].total;
+    solde = solde + depot - paie;
+    return {
+      moisIdx: m,
+      depot,
+      paiements: paie,
+      items: parMois[m].items,
+      solde
+    };
+  });
+
+  return { total, versementLisse, versementCalibre, lignes };
+}
+
+// ---------- Rendu ----------
+function render() {
+  const c = compute();
+
+  // Récap
+  $("recap").innerHTML = `
+    <div class="stat"><div class="k">Total annuel</div><div class="v">${fmt(c.total)}</div></div>
+    <div class="stat"><div class="k">Versement lissé (÷12)</div><div class="v">${fmt(c.versementLisse)}</div></div>
+    <div class="stat highlight"><div class="k">Versement mensuel calibré</div><div class="v">${fmt(c.versementCalibre)}</div></div>
+  `;
+
+  renderPaiements();
+  renderEcheancier(c);
+  renderChart(c);
+  saveState();
+}
+
+function renderPaiements() {
+  const body = $("bodyPaiements");
+  body.innerHTML = "";
+
+  const sorted = [...state.paiements].sort((a, b) => a.mois - b.mois || (a.jour || 31) - (b.jour || 31));
+
+  if (sorted.length === 0 && editingId !== "new") {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td colspan="5" class="empty">Aucun paiement. Clique sur « + Ajouter ».</td>`;
+    body.appendChild(tr);
+  }
+
+  for (const p of sorted) {
+    if (editingId === p.id) {
+      body.appendChild(editRow(p));
+    } else {
+      const tr = document.createElement("tr");
+      const jourTxt = p.jour == null ? `31 (fin)` : p.jour;
+      tr.innerHTML = `
+        <td>${escapeHtml(p.intitule) || "<em>(sans nom)</em>"}</td>
+        <td class="num">${fmt(p.montant)}</td>
+        <td>${MOIS[p.mois - 1]}</td>
+        <td class="hide-sm">${jourTxt}</td>
+        <td class="num">
+          <button class="icon" data-edit="${p.id}" title="Modifier">✎</button>
+          <button class="del" data-del="${p.id}" title="Supprimer">✕</button>
+        </td>`;
+      body.appendChild(tr);
+    }
+  }
+
+  if (editingId === "new") {
+    body.appendChild(editRow(null));
+  }
+
+  // Liaisons
+  body.querySelectorAll("[data-edit]").forEach(b =>
+    b.onclick = () => { editingId = b.dataset.edit; render(); });
+  body.querySelectorAll("[data-del]").forEach(b =>
+    b.onclick = () => {
+      state.paiements = state.paiements.filter(x => x.id !== b.dataset.del);
+      render();
+    });
+}
+
+function editRow(p) {
+  const tr = document.createElement("tr");
+  tr.className = "add-row";
+  const isNew = !p;
+  const v = p || { intitule: "", montant: "", mois: state.moisDepart, jour: "" };
+  const options = MOIS.map((m, i) => `<option value="${i + 1}" ${v.mois === i + 1 ? "selected" : ""}>${m}</option>`).join("");
+  tr.innerHTML = `
+    <td><input type="text" id="e_intitule" placeholder="ex. Assurance voiture" value="${escapeAttr(v.intitule)}"></td>
+    <td><input type="number" id="e_montant" step="10" placeholder="0" value="${v.montant}"></td>
+    <td><select id="e_mois">${options}</select></td>
+    <td class="hide-sm"><input type="number" id="e_jour" min="1" max="31" placeholder="fin" value="${v.jour == null ? "" : v.jour}"></td>
+    <td class="num">
+      <div class="add-controls">
+        <button class="primary icon" id="e_save">OK</button>
+        <button class="icon" id="e_cancel">✕</button>
+      </div>
+    </td>`;
+  setTimeout(() => {
+    const save = () => {
+      const intitule = $("e_intitule").value.trim();
+      const montant = Number($("e_montant").value) || 0;
+      const mois = parseInt($("e_mois").value, 10);
+      const jourRaw = $("e_jour").value.trim();
+      const jour = jourRaw === "" ? null : Math.min(31, Math.max(1, parseInt(jourRaw, 10)));
+      if (isNew) {
+        state.paiements.push({ id: uid(), intitule, montant, mois, jour });
+      } else {
+        const target = state.paiements.find(x => x.id === p.id);
+        if (target) Object.assign(target, { intitule, montant, mois, jour });
+      }
+      editingId = null;
+      render();
+    };
+    $("e_save").onclick = save;
+    $("e_cancel").onclick = () => { editingId = null; render(); };
+    $("e_intitule").focus();
+    tr.querySelectorAll("input").forEach(inp => inp.addEventListener("keydown", e => {
+      if (e.key === "Enter") save();
+      if (e.key === "Escape") { editingId = null; render(); }
+    }));
+  }, 0);
+  return tr;
+}
+
+function renderEcheancier(c) {
+  const body = $("bodyEcheancier");
+  body.innerHTML = "";
+  for (const l of c.lignes) {
+    const tr = document.createElement("tr");
+    const detail = l.items.map(it => `${escapeHtml(it.intitule) || "?"} (${fmt(it.montant)})`).join(", ");
+    tr.innerHTML = `
+      <td>${MOIS[l.moisIdx - 1]}</td>
+      <td class="num">${fmt(l.depot)}</td>
+      <td class="num">${l.paiements ? "−" + fmt(l.paiements) : "—"}</td>
+      <td class="hide-sm">${detail || "—"}</td>
+      <td class="num ${l.solde < 0 ? "neg" : "pos"}">${fmt(l.solde)}</td>`;
+    body.appendChild(tr);
+  }
+}
+
+function renderChart(c) {
+  const labels = c.lignes.map(l => MOIS_COURT[l.moisIdx - 1]);
+  const soldes = c.lignes.map(l => Math.round(l.solde));
+  const depots = c.lignes.map(l => Math.round(l.depot));
+  const paiements = c.lignes.map(l => Math.round(l.paiements));
+
+  const data = {
+    labels,
+    datasets: [
+      {
+        type: "line",
+        label: "Solde prévisionnel",
+        data: soldes,
+        borderColor: "#2563eb",
+        backgroundColor: "#2563eb",
+        borderWidth: 2,
+        tension: 0.25,
+        pointRadius: 3,
+        yAxisID: "y",
+        order: 0
+      },
+      {
+        type: "bar",
+        label: "Dépôt",
+        data: depots,
+        backgroundColor: "#93c5ad",
+        yAxisID: "y1",
+        order: 2
+      },
+      {
+        type: "bar",
+        label: "Paiements",
+        data: paiements,
+        backgroundColor: "#e2a3a3",
+        yAxisID: "y1",
+        order: 1
+      }
+    ]
+  };
+
+  const options = {
+    responsive: true,
+    interaction: { mode: "index", intersect: false },
+    scales: {
+      y: {
+        position: "left",
+        title: { display: true, text: "Solde (€)" },
+        grid: { color: "#eef0f3" }
+      },
+      y1: {
+        position: "right",
+        title: { display: true, text: "Flux (€)" },
+        grid: { drawOnChartArea: false },
+        beginAtZero: true
+      }
+    },
+    plugins: {
+      legend: { position: "bottom" },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `${ctx.dataset.label} : ${fmt(ctx.parsed.y)}`
+        }
+      }
+    }
+  };
+
+  if (chart) {
+    chart.data = data;
+    chart.options = options;
+    chart.update();
+  } else {
+    chart = new Chart($("chart"), { data, options });
+  }
+}
+
+// ---------- Utilitaires ----------
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+function escapeAttr(s) { return escapeHtml(s); }
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+async function copyText(text, okMsg) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast(okMsg);
+  } catch (e) {
+    // Repli : sélection manuelle
+    const ta = $("importText");
+    $("importBox").classList.add("open");
+    ta.value = text;
+    ta.select();
+    toast("Copie auto impossible — sélectionne et copie.");
+  }
+}
+
+// ---------- Initialisation UI ----------
+function initControls() {
+  // Sélecteur mois de départ
+  const sel = $("moisDepart");
+  sel.innerHTML = MOIS.map((m, i) => `<option value="${i + 1}">${m}</option>`).join("");
+  sel.value = state.moisDepart;
+  sel.onchange = () => { state.moisDepart = parseInt(sel.value, 10); render(); };
+
+  const soldeInput = $("soldeInitial");
+  soldeInput.value = state.soldeInitial;
+  soldeInput.oninput = () => { state.soldeInitial = Number(soldeInput.value) || 0; render(); };
+
+  $("btnAdd").onclick = () => { editingId = "new"; render(); };
+
+  // Raccourci clavier : « + » ajoute un paiement (sauf si on saisit déjà du texte)
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "+") return;
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (editingId === "new") return; // ligne d'ajout déjà ouverte
+    e.preventDefault();
+    $("btnAdd").click();
+  });
+
+  $("btnLink").onclick = () => {
+    const url = location.origin + location.pathname + "?data=" + encodeState();
+    copyText(url, "Lien copié ✓");
+  };
+  $("btnCode").onclick = () => copyText(encodeState(), "Code copié ✓");
+
+  $("btnImport").onclick = () => {
+    const box = $("importBox");
+    box.classList.toggle("open");
+    if (box.classList.contains("open")) $("importText").focus();
+  };
+  $("btnImportCancel").onclick = () => { $("importBox").classList.remove("open"); $("importText").value = ""; };
+  $("btnImportValidate").onclick = () => {
+    const code = $("importText").value.trim();
+    if (!code) { toast("Colle un code d'abord"); return; }
+    try {
+      // Accepte un code brut, un lien complet, ou du JSON
+      let payload = code;
+      if (code.includes("?data=")) payload = code.split("?data=")[1].split("&")[0];
+      let obj;
+      try { obj = decodeState(payload); } catch (e) { obj = JSON.parse(code); }
+      applyState(obj);
+      $("importBox").classList.remove("open");
+      $("importText").value = "";
+      syncControls();
+      render();
+      toast("Budget importé ✓");
+    } catch (e) {
+      toast("Code invalide");
+    }
+  };
+
+  $("btnReset").onclick = () => {
+    if (confirm("Effacer tous les paiements et repartir de zéro ?")) {
+      state = { moisDepart: state.moisDepart, soldeInitial: 0, paiements: [] };
+      editingId = null;
+      syncControls();
+      render();
+    }
+  };
+}
+
+function syncControls() {
+  $("moisDepart").value = state.moisDepart;
+  $("soldeInitial").value = state.soldeInitial;
+}
+
+// ---------- Démarrage ----------
+(function start() {
+  loadState();
+  loadFromURL(); // peut écraser après confirmation
+  initControls();
+  syncControls();
+  render();
+})();
+</script>
+</body>
+</html>
